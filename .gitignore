@@ -6,16 +6,13 @@ build
 .intellijPlatform
 .kotlin
 
-# IDE — per-machine / generated files
-.idea/libraries
-.idea/modules
-.idea/shelf
-.idea/workspace.xml
-.idea/misc.xml
-.idea/kotlinc.xml
-.idea/AndroidProjectSystem.xml
-.idea/IntelliLang.xml
-.idea/copilot.data.migration.*.xml
+# IDE
+.idea/*
+!.idea/icon.png
+!.idea/icon.svg
+!.idea/icon_dark.svg
+!.idea/inspectionProfiles/
+!.idea/.name
 
 # macOS
 .DS_Store
