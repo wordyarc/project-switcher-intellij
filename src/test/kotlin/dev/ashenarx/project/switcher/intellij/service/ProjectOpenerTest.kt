@@ -1,11 +1,13 @@
 package dev.ashenarx.project.switcher.intellij.service
 
-import com.intellij.ide.RecentProjectMetaInfo
-import com.intellij.ide.RecentProjectsManagerBase
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationType
 import com.intellij.notification.Notifications
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.ex.AnActionListener
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -127,31 +129,48 @@ class ProjectOpenerTest {
     }
 
     @Test
-    fun `a close the platform refuses skips the cleanup that follows it`(@TestDisposable disposable: Disposable) =
+    fun `a close the platform refuses leaves the project open and is reported as refused`(
+        @TestDisposable disposable: Disposable,
+    ) = timeoutRunBlocking {
+        val project = openProject("undeletable")
+
+        ExtensionTestUtil.maskExtensions(
+            closeHandlerEp,
+            listOf(ProjectCloseHandler { false }),
+            disposable,
+            fireEvents = false,
+        )
+
+        try {
+            val closed = withContext(Dispatchers.EDT) { opener.close(openItem(project)) }
+
+            assertFalse(closed, "a refused close must not hand the focus to another project")
+            assertFalse(project.isDisposed, "the veto must be honoured")
+        } finally {
+            ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(project, save = false)
+        }
+    }
+
+    @Test
+    fun `closing runs the IDE's own Close Project action`(@TestDisposable disposable: Disposable) =
         timeoutRunBlocking {
-            val project = openProject("undeletable")
-            val recents = RecentProjectsManagerBase.getInstanceEx().state.additionalInfo
-            val info = RecentProjectMetaInfo().also { it.opened = false }
-            recents[project.basePath!!] = info
+            val project = openProject("delegated")
+            val performed = mutableListOf<String?>()
+            ApplicationManager.getApplication().messageBus.connect(disposable)
+                .subscribe(AnActionListener.TOPIC, object : AnActionListener {
+                    override fun beforeActionPerformed(action: AnAction, event: AnActionEvent) {
+                        performed += ActionManager.getInstance().getId(action)
+                    }
+                })
 
-            ExtensionTestUtil.maskExtensions(
-                closeHandlerEp,
-                listOf(ProjectCloseHandler { false }),
-                disposable,
-                fireEvents = false,
+            withContext(Dispatchers.EDT) { opener.close(openItem(project)) }
+
+            assertEquals(
+                listOf("CloseProject"),
+                performed,
+                "from 2026.3 the IDE's close keeps the window for the welcome screen; a copy of its steps falls behind",
             )
-
-            try {
-                val closed = withContext(Dispatchers.EDT) { opener.close(openItem(project)) }
-
-                assertFalse(closed, "a refused close must not hand the focus to another project")
-                assertFalse(project.isDisposed, "the veto must be honoured")
-                // updateLastProjectPath would have flipped this on for a project that is still open.
-                assertFalse(info.opened, "cleanup must not run when the close was refused")
-            } finally {
-                recents.clear()
-                ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(project, save = false)
-            }
+            assertTrue(project.isDisposed)
         }
 
     @Test

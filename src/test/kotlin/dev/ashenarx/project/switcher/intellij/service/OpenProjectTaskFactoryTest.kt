@@ -18,10 +18,10 @@ class OpenProjectTaskFactoryTest {
 
         assertTrue(newFrame.forceOpenInNewFrame)
         assertFalse(newFrame.forceReuseFrame)
-        assertTrue(newFrame.runConfigurators)
+        assertEquals(true, newFrame.runConfigurators)
         assertFalse(reusedFrame.forceOpenInNewFrame)
         assertTrue(reusedFrame.forceReuseFrame)
-        assertTrue(reusedFrame.runConfigurators)
+        assertEquals(true, reusedFrame.runConfigurators)
     }
 
     @Test

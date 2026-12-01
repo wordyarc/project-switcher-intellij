@@ -15,21 +15,37 @@ import dev.ashenarx.project.switcher.intellij.model.ProjectList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import java.lang.invoke.MethodHandle
+import java.lang.invoke.MethodHandles
+import java.lang.invoke.MethodType
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+private val IS_WELCOME_PROJECT: MethodHandle? =
+    try {
+        MethodHandles.publicLookup().findVirtual(
+            Project::class.java,
+            "isWelcomeProject",
+            MethodType.methodType(Boolean::class.javaPrimitiveType),
+        )
+    } catch (_: ReflectiveOperationException) {
+        null
+    }
+
+private val Project.isWelcomeScreen: Boolean
+    get() = IS_WELCOME_PROJECT?.invoke(this) == true
+
 @Service(Service.Level.APP)
 class ProjectCatalog(private val coroutineScope: CoroutineScope) {
 
     @Volatile
     private var last: ProjectList? = null
+
+    private val pathChecks = PathChecks(coroutineScope, PATH_CHECKS)
 
     fun snapshot(currentProject: Project?): ProjectList? {
         val list = last ?: return null
@@ -49,7 +65,7 @@ class ProjectCatalog(private val coroutineScope: CoroutineScope) {
             .filter { it.projectPath.isNotBlank() }
             .associateBy { it.normalizedPath }
 
-        val openProjects = ProjectManager.getInstance().openProjects.filter { !it.isDisposed }
+        val openProjects = ProjectManager.getInstance().openProjects.filter { !it.isDisposed && !it.isWelcomeScreen }
         val openPaths = openProjects.mapTo(mutableSetOf()) { pathOf(it) }
         val worktrees = linkedWorktrees(openPaths + localActions.keys)
 
@@ -124,22 +140,9 @@ class ProjectCatalog(private val coroutineScope: CoroutineScope) {
         paths: Collection<String>,
         timeout: Duration,
         predicate: (Path) -> Boolean,
-    ): Set<String> {
-        val checks = paths
-            .filter { it.isLocalProjectPath() }
-            .associateWith { path -> coroutineScope.async(PATH_CHECKS) { predicate(Path.of(path)) } }
+    ): Set<String> = pathChecks.matching(paths.filter { it.isLocalProjectPath() }, timeout, predicate)
 
-        withTimeoutOrNull(timeout) { checks.values.joinAll() }
-
-        val matching = mutableSetOf<String>()
-        for ((path, check) in checks) {
-            if (check.isCompleted && check.await()) matching += path
-        }
-        return matching
-    }
-
-    private fun pathOf(project: Project): String =
-        (project.basePath ?: project.projectFilePath.orEmpty()).toProjectPath()
+    private fun pathOf(project: Project): String = project.presentableUrl.orEmpty().toProjectPath()
 
     private class ActivatedProject(val item: ProjectItem.Open, val activatedAt: Long?)
 

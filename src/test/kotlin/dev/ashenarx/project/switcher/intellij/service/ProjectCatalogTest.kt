@@ -6,6 +6,9 @@ import com.intellij.ide.vcs.RecentProjectsBranchesProvider
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
+import com.intellij.openapi.wm.ex.ProjectFrameCapability
+import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -22,8 +25,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.lang.reflect.Proxy
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.invariantSeparatorsPathString
@@ -36,9 +41,14 @@ class ProjectCatalogTest {
         val zebra = indexedProjectFixture("Zebra")
         val apple = indexedProjectFixture("apple")
         val worktree = indexedProjectFixture("worktree", linkedWorktreeFixture("worktree"))
+        val legacy = indexedProjectFixture("legacy", iprFileFixture("legacy"))
+        val welcome = indexedProjectFixture("welcome")
 
         val branchProviderEp =
             ExtensionPointName<RecentProjectsBranchesProvider>("com.intellij.recentProjectsBranchesProvider")
+
+        val frameCapabilitiesEp =
+            ExtensionPointName<ProjectFrameCapabilitiesProvider>("com.intellij.projectFrameCapabilitiesProvider")
     }
 
     private val tempDir = tempPathFixture()
@@ -110,6 +120,50 @@ class ProjectCatalogTest {
     }
 
     @Test
+    fun `a project kept in an ipr file is listed once, as open, in its place by last use`() = timeoutRunBlocking {
+        val manager = RecentProjectsManagerBase.getInstanceEx()
+        manager.setActivationTimestamp(apple.get(), 1_000)
+        manager.setActivationTimestamp(legacy.get(), 2_000)
+
+        val list = catalog.collect(currentProject = null)
+
+        assertEquals(
+            emptyList<String>(),
+            list.recent.map { it.displayName },
+            "the platform records a file-based project under its .ipr file, not under its directory",
+        )
+        assertEquals(
+            listOf("legacy", "apple"),
+            list.open.map { it.displayName }.filter { it == "legacy" || it == "apple" },
+            "the project used last has to come first so that switching back is one keystroke",
+        )
+    }
+
+    @Test
+    fun `the welcome screen is not listed among the open projects`(@TestDisposable disposable: Disposable) =
+        timeoutRunBlocking {
+            assumeTrue(
+                Project::class.java.methods.any { it.name == "isWelcomeProject" },
+                "before 2026.3 the IDE offers no public way to tell its welcome screen from a project",
+            )
+            ExtensionTestUtil.maskExtensions(
+                frameCapabilitiesEp,
+                listOf(WelcomeExperience(welcome.get())),
+                disposable,
+                fireEvents = false,
+            )
+
+            val open = catalog.collect(currentProject = welcome.get()).open
+
+            assertEquals(
+                emptyList<String>(),
+                open.filter { it.locationHash == welcome.get().locationHash }.map { it.displayName },
+                "the welcome screen is no project to switch to, and the IDE keeps it out of its own project lists",
+            )
+            assertTrue(open.any { it.displayName == "apple" }, "only the welcome screen may drop out")
+        }
+
+    @Test
     fun `recent projects keep the platform's most-recently-used order`() = timeoutRunBlocking {
         val oldest = seedRecent(name = "oldest")
         val middle = seedRecent(name = "middle")
@@ -152,7 +206,7 @@ class ProjectCatalogTest {
 
             ExtensionTestUtil.maskExtensions(
                 branchProviderEp,
-                listOf(FakeBranches(mapOf(recentPath to "release/24.1", openPath to "main"))),
+                listOf(branches(mapOf(recentPath to "release/24.1", openPath to "main")::get)),
                 disposable,
                 fireEvents = false,
             )
@@ -202,7 +256,12 @@ class ProjectCatalogTest {
         @TestDisposable disposable: Disposable,
     ) = timeoutRunBlocking {
         seedRecent(name = "unreadable")
-        ExtensionTestUtil.maskExtensions(branchProviderEp, listOf(ThrowingBranches()), disposable, fireEvents = false)
+        ExtensionTestUtil.maskExtensions(
+            branchProviderEp,
+            listOf(branches { throw IllegalStateException("branch cache is broken") }),
+            disposable,
+            fireEvents = false,
+        )
 
         val list = catalog.collect(currentProject = null)
 
@@ -273,13 +332,25 @@ class ProjectCatalogTest {
     private fun pathOf(project: Project): String =
         checkNotNull(project.basePath) { "an opened project must have a base path" }
 
-    private class FakeBranches(private val branches: Map<String, String>) : RecentProjectsBranchesProvider {
-        override fun getCurrentBranch(projectPath: String, nameIsDistinct: Boolean): String? = branches[projectPath]
+    private fun branches(currentBranch: (projectPath: String) -> String?): RecentProjectsBranchesProvider {
+        val type = RecentProjectsBranchesProvider::class.java
+        return Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args ->
+            when (method.name) {
+                "getCurrentBranch" -> currentBranch(args[0] as String)
+                "equals" -> proxy === args[0]
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "FakeBranches"
+                else -> null
+            }
+        } as RecentProjectsBranchesProvider
     }
 
-    private class ThrowingBranches : RecentProjectsBranchesProvider {
-        override fun getCurrentBranch(projectPath: String, nameIsDistinct: Boolean): String? =
-            throw IllegalStateException("branch cache is broken")
+    private class WelcomeExperience(private val welcome: Project) : ProjectFrameCapabilitiesProvider {
+        override fun getCapabilities(project: Project): Set<ProjectFrameCapability> =
+            if (project == welcome) setOf(ProjectFrameCapability.WELCOME_EXPERIENCE) else emptySet()
+
+        override fun getUiPolicy(project: Project, capabilities: Set<ProjectFrameCapability>): ProjectFrameUiPolicy? =
+            null
     }
 }
 
@@ -290,6 +361,10 @@ private fun indexedProjectFixture(
     val project = projectFixture(path, openAfterCreation = true).init()
     IndexingTestUtil.suspendUntilIndexesAreReady(project)
     initialized(project) {}
+}
+
+private fun iprFileFixture(name: String): TestFixture<Path> = testFixture {
+    initialized(tempPathFixture().init().resolve("$name.ipr")) {}
 }
 
 private fun linkedWorktreeFixture(name: String): TestFixture<Path> = testFixture {

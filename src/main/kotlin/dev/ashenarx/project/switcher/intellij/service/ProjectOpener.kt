@@ -8,13 +8,17 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.CustomizedDataContext
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -24,7 +28,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.wm.WindowManager
-import com.intellij.openapi.wm.impl.welcomeScreen.WelcomeFrame
 import dev.ashenarx.project.switcher.intellij.ProjectSwitcherBundle
 import dev.ashenarx.project.switcher.intellij.model.OpenTarget
 import dev.ashenarx.project.switcher.intellij.model.ProjectItem
@@ -47,15 +50,17 @@ class ProjectOpener(private val coroutineScope: CoroutineScope) {
 
     fun close(item: ProjectItem.Open): Boolean {
         val project = openProjectOf(item) ?: return false
+        val action = ActionManager.getInstance().getAction(CLOSE_PROJECT_ACTION_ID)
+        if (action == null) {
+            thisLogger().warn("The IDE has no $CLOSE_PROJECT_ACTION_ID action, so '${project.name}' stays open")
+            return false
+        }
 
-        WindowManager.getInstance().updateDefaultFrameInfoOnProjectClose(project)
-        val closed = WriteIntentReadAction.compute { ProjectManager.getInstance().closeAndDispose(project) }
-        if (!closed) return false
-
-        // closeAndDispose cannot distinguish this from an application exit, so do its UI cleanup.
-        RecentProjectsManager.getInstance().updateLastProjectPath()
-        WelcomeFrame.showIfNoProjectOpened()
-        return true
+        val context = CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT) { sink ->
+            sink[CommonDataKeys.PROJECT] = project
+        }
+        perform(action, context)
+        return project.isDisposed
     }
 
     private fun openProjectOf(item: ProjectItem.Open): Project? =
@@ -106,18 +111,13 @@ class ProjectOpener(private val coroutineScope: CoroutineScope) {
         val action = findReopenAction(item.path) ?: return false
 
         val contextComponent = contextComponent(contextProject) ?: return false
-        val dataContext = DataManager.getInstance().getDataContext(contextComponent)
-        val event = AnActionEvent.createEvent(
-            action,
-            dataContext,
-            null,
-            ActionPlaces.POPUP,
-            ActionUiKind.POPUP,
-            null,
-        )
-
-        ActionUtil.performAction(action, event)
+        perform(action, DataManager.getInstance().getDataContext(contextComponent))
         return true
+    }
+
+    private fun perform(action: AnAction, dataContext: DataContext) {
+        val event = AnActionEvent.createEvent(action, dataContext, null, ActionPlaces.POPUP, ActionUiKind.POPUP, null)
+        ActionUtil.performAction(action, event)
     }
 
     private suspend fun notifyOpenFailure(
@@ -149,6 +149,8 @@ class ProjectOpener(private val coroutineScope: CoroutineScope) {
 
     companion object {
         internal const val NOTIFICATION_GROUP_ID = "Project Switcher"
+
+        private const val CLOSE_PROJECT_ACTION_ID = "CloseProject"
 
         fun getInstance(): ProjectOpener = service()
     }

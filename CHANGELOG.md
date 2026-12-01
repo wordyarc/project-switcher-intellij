@@ -4,6 +4,11 @@ The plugin's published change notes come from the first section below.
 
 ## 1.*.*
 
+- An open project stored in an <code>.ipr</code> file is listed once, in its place by last use, instead of appearing under Recent as well.
+- On 2026.3, the welcome screen is no longer listed among the open projects.
+- On 2026.3, closing the last open project from the popup brings up the welcome screen in the same window, as <b>File | Close Project</b> does.
+- When a slow network drive holds up the checks for missing directories and worktrees, the checks that timed out are dropped instead of running later and delaying those of the next popup.
+
 ## 1.3.0
 
 - A badge next to the branch name marks projects that live in a linked Git worktree.
