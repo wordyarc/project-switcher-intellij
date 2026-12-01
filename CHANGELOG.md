@@ -2,7 +2,7 @@
 
 The plugin's published change notes come from the first section below.
 
-## 1.*.*
+## 1.4.0
 
 - An open project stored in an <code>.ipr</code> file is listed once, in its place by last use, instead of appearing under Recent as well.
 - On 2026.3, the welcome screen is no longer listed among the open projects.
