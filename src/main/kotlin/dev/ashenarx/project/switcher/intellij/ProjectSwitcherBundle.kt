@@ -6,9 +6,11 @@ import org.jetbrains.annotations.PropertyKey
 
 private const val BUNDLE = "messages.ProjectSwitcherBundle"
 
-object ProjectSwitcherBundle : DynamicBundle(BUNDLE) {
+object ProjectSwitcherBundle {
+
+    private val bundle = DynamicBundle(ProjectSwitcherBundle::class.java, BUNDLE)
 
     @Nls
     fun message(@PropertyKey(resourceBundle = BUNDLE) key: String, vararg params: Any): String =
-        getMessage(key, *params)
+        bundle.getMessage(key, *params)
 }

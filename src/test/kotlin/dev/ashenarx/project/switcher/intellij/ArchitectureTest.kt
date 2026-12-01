@@ -3,6 +3,7 @@ package dev.ashenarx.project.switcher.intellij
 import dev.ashenarx.project.switcher.intellij.model.ProjectItem
 import org.jetbrains.org.objectweb.asm.ClassReader
 import org.jetbrains.org.objectweb.asm.ClassVisitor
+import org.jetbrains.org.objectweb.asm.MethodVisitor
 import org.jetbrains.org.objectweb.asm.Opcodes
 import org.jetbrains.org.objectweb.asm.commons.ClassRemapper
 import org.jetbrains.org.objectweb.asm.commons.Remapper
@@ -69,6 +70,22 @@ class ArchitectureTest {
         )
     }
 
+    @Test
+    fun `subpackages reach the root package only for the bundle`() {
+        val bundle = "${ROOT}ProjectSwitcherBundle"
+
+        assertEquals(
+            emptyMap<String, List<String>>(),
+            classes
+                .filterKeys { !it.isInRootPackage() }
+                .mapValues { (_, references) -> references.filter { it.isInRootPackage() && it != bundle }.sorted() }
+                .filterValues { it.isNotEmpty() },
+            "the root package wires the popup from the subpackages; a subpackage that calls back into it closes a cycle",
+        )
+    }
+
+    private fun String.isInRootPackage(): Boolean = startsWith(ROOT) && '/' !in removePrefix(ROOT)
+
     private fun violations(packagePrefix: String, forbidden: List<String>): Map<String, List<String>> =
         classes
             .filterKeys { it.startsWith(packagePrefix) }
@@ -123,7 +140,17 @@ class ArchitectureTest {
             }
         }
 
-        ClassReader(bytes).accept(ClassRemapper(object : ClassVisitor(Opcodes.ASM9) {}, recorder), 0)
+        val withBodies = object : ClassVisitor(Opcodes.ASM9) {
+            override fun visitMethod(
+                access: Int,
+                name: String?,
+                descriptor: String?,
+                signature: String?,
+                exceptions: Array<out String>?,
+            ): MethodVisitor = object : MethodVisitor(Opcodes.ASM9) {}
+        }
+
+        ClassReader(bytes).accept(ClassRemapper(withBodies, recorder), 0)
         return references
     }
 

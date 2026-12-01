@@ -13,6 +13,7 @@ kotlin {
     jvmToolchain(providers.gradleProperty("javaVersion").get().toInt())
 
     compilerOptions {
+        allWarningsAsErrors = true
         optIn.add("androidx.compose.foundation.ExperimentalFoundationApi")
         optIn.add("org.jetbrains.jewel.foundation.ExperimentalJewelApi")
     }

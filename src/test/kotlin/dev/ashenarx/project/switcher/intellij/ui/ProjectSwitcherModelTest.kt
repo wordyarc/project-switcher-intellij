@@ -22,6 +22,8 @@ class ProjectSwitcherModelTest {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val eagerScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
     private val currentRow = open("current", isCurrent = true)
     private val previousRow = open("previous")
     private val middle = recent("middle")
@@ -31,6 +33,7 @@ class ProjectSwitcherModelTest {
     @AfterEach
     fun cancelScope() {
         scope.cancel("test finished")
+        eagerScope.cancel("test finished")
     }
 
     @Test
@@ -289,9 +292,11 @@ class ProjectSwitcherModelTest {
         assertEquals(ProjectLoadState.ERROR, awaitLoaded(bare))
 
         val snapshot = ProjectList(open = listOf(currentRow), recent = emptyList())
-        val known = model(FakeProjectActions(items, snapshot = snapshot).apply { failure = IllegalStateException("broken platform") })
+        val knownActions = FakeProjectActions(items, snapshot = snapshot).apply { failure = IllegalStateException("broken platform") }
+        val known = eagerModel(knownActions)
         known.load()
-        delay(100)
+
+        assertEquals(1, knownActions.collects, "the failed load has to be over before the state says anything")
         assertEquals(ProjectLoadState.READY, known.loadState, "an outdated list is better than an error")
         assertEquals(snapshot, known.projects)
     }
@@ -300,14 +305,12 @@ class ProjectSwitcherModelTest {
     fun `refresh waits for the first load instead of racing it`() = timeoutRunBlocking {
         val actions = FakeProjectActions(items)
         actions.collectGate = CompletableDeferred()
-        val model = model(actions)
+        val model = eagerModel(actions)
         model.load()
 
         model.refresh()
-        delay(200)
 
-        assertEquals(ProjectList.EMPTY, model.projects, "a refresh must not publish over an unfinished load")
-        assertEquals(ProjectLoadState.LOADING, model.loadState)
+        assertEquals(1, actions.collects, "a refresh during the first load would race it to publish the list")
     }
 
     @Test
@@ -352,6 +355,9 @@ class ProjectSwitcherModelTest {
 
     private fun model(actions: FakeProjectActions) =
         ProjectSwitcherModel(coroutineScope = scope, actions = actions, uiContext = Dispatchers.Unconfined)
+
+    private fun eagerModel(actions: FakeProjectActions) =
+        ProjectSwitcherModel(coroutineScope = eagerScope, actions = actions, uiContext = Dispatchers.Unconfined)
 
     private suspend fun awaitLoaded(model: ProjectSwitcherModel): ProjectLoadState {
         while (model.loadState == ProjectLoadState.LOADING) delay(20)

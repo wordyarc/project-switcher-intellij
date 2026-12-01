@@ -19,10 +19,13 @@ internal class FakeProjectActions(
 
     var collectGate: CompletableDeferred<Unit>? = null
     var failure: Exception? = null
+    var collects = 0
+        private set
 
     override fun snapshot(): ProjectList? = snapshot
 
     override suspend fun collect(): ProjectList {
+        collects++
         collectGate?.await()
         failure?.let { throw it }
         return projects
