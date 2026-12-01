@@ -34,19 +34,30 @@ class PopupHintsTest {
         val shortcut = PopupKeys(closeOnDelete = false).close
         val delete = PopupKeys(closeOnDelete = true).close
 
-        assertEquals(closeShortcut(), hintsFor(recent("beta"), shortcut).last().stroke)
-        assertEquals(deleteShortcut(), hintsFor(recent("beta"), delete).last().stroke, "the shortcut no longer closes once delete is chosen")
+        assertEquals(closeShortcut(), hintsFor(recent("beta"), shortcut, menu = null).last().stroke)
+        assertEquals(
+            deleteShortcut(),
+            hintsFor(recent("beta"), delete, menu = null).last().stroke,
+            "the shortcut no longer closes once delete is chosen",
+        )
+    }
+
+    @Test
+    fun `the menu key closes the hints of every row`() {
+        for (item in listOf(recent("beta"), open("alpha"), open("alpha", isCurrent = true))) {
+            assertEquals(Hint(ALT_ENTER, "popup.hint.actions"), hintsFor(item, closeShortcut(), ALT_ENTER).last())
+        }
     }
 
     @Test
     fun `every hint has a label in the bundle list`() {
         val used = listOf(recent("b"), open("a"), open("c", isCurrent = true))
-            .flatMap { hints(it) }
+            .flatMap { hintsFor(it, closeShortcut(), ALT_ENTER) }
             .map { it.labelKey }
             .toSet()
 
         assertEquals(used, used.intersect(HINT_LABEL_KEYS.toSet()), "PluginRuntimeTest checks only the keys in HINT_LABEL_KEYS")
     }
 
-    private fun hints(item: ProjectItem?): List<Hint> = hintsFor(item, closeShortcut())
+    private fun hints(item: ProjectItem?): List<Hint> = hintsFor(item, closeShortcut(), menu = null)
 }

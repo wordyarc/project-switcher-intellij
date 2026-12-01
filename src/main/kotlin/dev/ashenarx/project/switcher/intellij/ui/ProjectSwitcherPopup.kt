@@ -41,7 +41,6 @@ import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextField
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
-import javax.swing.KeyStroke
 import kotlin.time.Duration.Companion.milliseconds
 
 private val LOADING_MESSAGE_DELAY = 150.milliseconds
@@ -52,19 +51,21 @@ private const val HINT_SEPARATOR = "   "
 internal fun ProjectSwitcherPopup(
     model: ProjectSwitcherModel,
     appearance: PopupAppearance,
-    toggleShortcuts: List<KeyStroke>,
+    shortcuts: KeymapShortcuts,
     closeOnDelete: Boolean,
     onClose: () -> Unit,
     onResult: (SwitchOutcome) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
-    val keys = remember(toggleShortcuts, appearance, closeOnDelete, listState) {
+    val keys = remember(shortcuts, appearance, closeOnDelete, listState) {
         PopupKeys(
-            toggle = toggleShortcuts,
+            toggle = shortcuts.toggle,
             speedSearch = !appearance.searchField,
             closeOnDelete = closeOnDelete,
             pageSize = { listState.pageSize() },
+            menu = shortcuts.menu,
+            copyPath = shortcuts.copyPath,
         )
     }
 
@@ -92,12 +93,12 @@ internal fun ProjectSwitcherPopup(
                     ProjectLoadState.READY -> if (model.rows.isEmpty) {
                         CenteredMessage(ProjectSwitcherBundle.message("popup.empty"))
                     } else {
-                        ProjectRows(model = model, listState = listState, onResult = onResult)
+                        ProjectRows(model = model, listState = listState, keys = keys, onResult = onResult)
                     }
                 }
             }
 
-            if (appearance.hasFooter) Footer(model.selectedItem, appearance, keys.close)
+            if (appearance.hasFooter) Footer(model.selectedItem, appearance, keys)
         }
 
         if (!appearance.searchField && model.query.isNotEmpty()) {
@@ -127,6 +128,7 @@ private fun Header(query: TextFieldState, searchField: Boolean, focusRequester: 
 private fun ProjectRows(
     model: ProjectSwitcherModel,
     listState: LazyListState,
+    keys: PopupKeys,
     onResult: (SwitchOutcome) -> Unit,
 ) {
     val data = model.rows
@@ -146,10 +148,13 @@ private fun ProjectRows(
     }
 
     val rows = RowContext(
+        model = model,
+        keys = keys,
         icons = model.icons,
         highlights = model.highlights,
         missing = model.missing,
         selectedId = selectedId,
+        menuId = model.menuId,
         duplicateNames = model.projects.duplicateNames,
         onResult = onResult,
     )
@@ -171,10 +176,13 @@ private fun ProjectRows(
 }
 
 private class RowContext(
+    val model: ProjectSwitcherModel,
+    val keys: PopupKeys,
     val icons: Map<String, ImageBitmap>,
     val highlights: Map<String, Highlights>,
     val missing: Set<String>,
     val selectedId: String?,
+    val menuId: String?,
     val duplicateNames: Set<String>,
     val onResult: (SwitchOutcome) -> Unit,
 )
@@ -182,16 +190,31 @@ private class RowContext(
 private fun LazyListScope.projectRows(items: List<ProjectItem>, context: RowContext) {
     items(items, key = { it.id }) { item ->
         val highlights = context.highlights[item.id] ?: Highlights.NONE
+        val isMissing = item is ProjectItem.Recent && item.path in context.missing
 
         ProjectRow(
             item = item,
             icon = context.icons[item.path],
             highlights = highlights,
             isSelected = item.id == context.selectedId,
-            isMissing = item is ProjectItem.Recent && item.path in context.missing,
+            isMissing = isMissing,
             showLocation = item.displayName in context.duplicateNames || highlights.location.isNotEmpty(),
             onClick = { target -> context.onResult(SwitchOutcome.of(item, target)) },
+            onMenu = { context.model.openMenu(item.id) },
         )
+
+        if (item.id == context.menuId) {
+            val model = context.model
+            RowMenu(
+                item = item,
+                actions = remember(item) { model.pathActions(item) },
+                isMissing = isMissing,
+                keys = context.keys,
+                onAction = { action -> context.onResult(SwitchOutcome.Act(item, action)) },
+                onClose = { model.close(item)?.let(context.onResult) },
+                onDismiss = model::dismissMenu,
+            )
+        }
     }
 }
 
@@ -211,7 +234,7 @@ private fun ProjectList.revealStart(row: Int): Int =
     if (hasRecent && row == open.size + 1) open.size else row
 
 @Composable
-private fun Footer(item: ProjectItem?, appearance: PopupAppearance, close: KeyStroke) {
+private fun Footer(item: ProjectItem?, appearance: PopupAppearance, keys: PopupKeys) {
     val secondary = JewelTheme.globalColors.text.disabled
 
     Column(modifier = Modifier.fillMaxWidth().padding(top = Dimens.SectionSpacing, start = 6.dp, end = 6.dp)) {
@@ -220,14 +243,14 @@ private fun Footer(item: ProjectItem?, appearance: PopupAppearance, close: KeySt
         }
 
         if (appearance.showShortcuts) {
-            val hints = remember(item, close) { hintsText(item, close) }
+            val hints = remember(item, keys) { hintsText(item, keys) }
             Text(hints, color = secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-private fun hintsText(item: ProjectItem?, close: KeyStroke): String =
-    hintsFor(item, close).joinToString(HINT_SEPARATOR) { hint ->
+private fun hintsText(item: ProjectItem?, keys: PopupKeys): String =
+    hintsFor(item, keys.close, keys.menu.firstOrNull()).joinToString(HINT_SEPARATOR) { hint ->
         "${KeymapUtil.getKeystrokeText(hint.stroke)} ${ProjectSwitcherBundle.message(hint.labelKey)}"
     }
 

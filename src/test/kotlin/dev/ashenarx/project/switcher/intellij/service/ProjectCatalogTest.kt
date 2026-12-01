@@ -10,12 +10,10 @@ import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
 import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.TestFixture
-import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.util.SystemProperties
@@ -352,15 +350,6 @@ class ProjectCatalogTest {
         override fun getUiPolicy(project: Project, capabilities: Set<ProjectFrameCapability>): ProjectFrameUiPolicy? =
             null
     }
-}
-
-private fun indexedProjectFixture(
-    name: String,
-    path: TestFixture<Path> = tempPathFixture(subdirName = name),
-): TestFixture<Project> = testFixture {
-    val project = projectFixture(path, openAfterCreation = true).init()
-    IndexingTestUtil.suspendUntilIndexesAreReady(project)
-    initialized(project) {}
 }
 
 private fun iprFileFixture(name: String): TestFixture<Path> = testFixture {

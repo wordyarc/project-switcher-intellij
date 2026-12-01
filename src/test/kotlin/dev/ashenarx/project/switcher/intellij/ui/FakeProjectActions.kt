@@ -1,6 +1,7 @@
 package dev.ashenarx.project.switcher.intellij.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import dev.ashenarx.project.switcher.intellij.model.PathAction
 import dev.ashenarx.project.switcher.intellij.model.ProjectItem
 import dev.ashenarx.project.switcher.intellij.model.ProjectList
 import kotlinx.coroutines.CompletableDeferred
@@ -10,6 +11,7 @@ internal class FakeProjectActions(
     private val snapshot: ProjectList? = null,
     private val cachedIcons: Map<String, ImageBitmap> = emptyMap(),
     private val gone: Set<String> = emptySet(),
+    private val pathActions: List<PathAction> = PathAction.entries,
 ) : ProjectActions {
 
     val closed = mutableListOf<ProjectItem.Open>()
@@ -43,6 +45,8 @@ internal class FakeProjectActions(
             recent = projects.recent + with(project) { ProjectItem.Recent(displayName, path, location, branch, isWorktree) },
         )
     }
+
+    override fun pathActions(item: ProjectItem): List<PathAction> = pathActions
 
     override fun forget(path: String) {
         forgotten += path

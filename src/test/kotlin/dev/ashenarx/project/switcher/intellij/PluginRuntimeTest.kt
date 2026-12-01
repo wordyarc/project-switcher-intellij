@@ -9,8 +9,11 @@ import com.intellij.testFramework.junit5.TestApplication
 import dev.ashenarx.project.switcher.intellij.service.ProjectCatalog
 import dev.ashenarx.project.switcher.intellij.service.ProjectIconLoader
 import dev.ashenarx.project.switcher.intellij.service.ProjectOpener
+import dev.ashenarx.project.switcher.intellij.service.ProjectPaths
 import dev.ashenarx.project.switcher.intellij.settings.ProjectSwitcherConfigurable
+import dev.ashenarx.project.switcher.intellij.ui.ALT_ENTER
 import dev.ashenarx.project.switcher.intellij.ui.HINT_LABEL_KEYS
+import dev.ashenarx.project.switcher.intellij.ui.MENU_LABEL_KEYS
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -59,6 +62,14 @@ class PluginRuntimeTest {
     }
 
     @Test
+    fun `the row menu and copy path take their shortcuts from the IDE's own actions`() {
+        val shortcuts = keymapShortcuts()
+
+        assertTrue(ALT_ENTER in shortcuts.menu, "Show Context Actions is bound to alt-enter, got ${shortcuts.menu}")
+        assertTrue(shortcuts.copyPath.isNotEmpty(), "Copy Paths has a shortcut in every bundled keymap")
+    }
+
+    @Test
     fun `the settings page is registered under its id`() {
         val page = Configurable.APPLICATION_CONFIGURABLE.extensionList.singleOrNull { it.id == ProjectSwitcherConfigurable.ID }
 
@@ -72,6 +83,7 @@ class PluginRuntimeTest {
         assertSame(ProjectCatalog.getInstance(), ProjectCatalog.getInstance())
         assertSame(ProjectIconLoader.getInstance(), ProjectIconLoader.getInstance())
         assertSame(ProjectOpener.getInstance(), ProjectOpener.getInstance())
+        assertSame(ProjectPaths.getInstance(), ProjectPaths.getInstance())
         assertNotNull(service<ProjectSwitcherPopupService>())
     }
 
@@ -95,7 +107,7 @@ class PluginRuntimeTest {
             "settings.close.with",
             "settings.close.with.delete",
             "settings.close.with.delete.comment",
-        ) + HINT_LABEL_KEYS
+        ) + HINT_LABEL_KEYS + MENU_LABEL_KEYS
 
         for (key in keys) {
             val message = ProjectSwitcherBundle.message(key)

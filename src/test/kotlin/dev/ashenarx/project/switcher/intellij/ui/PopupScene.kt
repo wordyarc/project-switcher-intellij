@@ -86,23 +86,36 @@ internal class PopupScene(
     }
 
     fun click(text: String, ctrl: Boolean = false, shift: Boolean = false) {
-        val center = checkNotNull(boundsOf(text)) { "nothing on screen shows \"$text\"" }.center
         val modifiers = PointerKeyboardModifiers(isCtrlPressed = ctrl, isShiftPressed = shift)
+        click(text, PointerButton.Primary, PointerButtons(isPrimaryPressed = true), modifiers)
+    }
+
+    fun rightClick(text: String) {
+        click(text, PointerButton.Secondary, PointerButtons(isSecondaryPressed = true), PointerKeyboardModifiers())
+    }
+
+    private fun click(
+        text: String,
+        button: PointerButton,
+        pressed: PointerButtons,
+        modifiers: PointerKeyboardModifiers,
+    ) {
+        val center = checkNotNull(boundsOf(text)) { "nothing on screen shows \"$text\"" }.center
 
         scene.sendPointerEvent(PointerEventType.Move, center, keyboardModifiers = modifiers)
         scene.sendPointerEvent(
             PointerEventType.Press,
             center,
-            buttons = PointerButtons(isPrimaryPressed = true),
+            buttons = pressed,
             keyboardModifiers = modifiers,
-            button = PointerButton.Primary,
+            button = button,
         )
         scene.sendPointerEvent(
             PointerEventType.Release,
             center,
             buttons = PointerButtons(),
             keyboardModifiers = modifiers,
-            button = PointerButton.Primary,
+            button = button,
         )
     }
 

@@ -17,8 +17,11 @@ import com.intellij.util.ui.UIUtil
 import dev.ashenarx.project.switcher.intellij.model.SwitchOutcome
 import dev.ashenarx.project.switcher.intellij.service.ProjectCatalog
 import dev.ashenarx.project.switcher.intellij.service.ProjectOpener
+import dev.ashenarx.project.switcher.intellij.service.ProjectPaths
 import dev.ashenarx.project.switcher.intellij.settings.ProjectSwitcherSettings
+import dev.ashenarx.project.switcher.intellij.ui.ALT_ENTER
 import dev.ashenarx.project.switcher.intellij.ui.DEFAULT_POPUP_SIZE
+import dev.ashenarx.project.switcher.intellij.ui.KeymapShortcuts
 import dev.ashenarx.project.switcher.intellij.ui.PlatformProjectActions
 import dev.ashenarx.project.switcher.intellij.ui.PopupAppearance
 import dev.ashenarx.project.switcher.intellij.ui.ProjectSwitcherModel
@@ -49,7 +52,7 @@ internal class ProjectSwitcherPopupService(private val coroutineScope: Coroutine
         val options = ProjectSwitcherSettings.getInstance().state
         val appearance = options.toAppearance()
         val closeOnDelete = options.closeOnDelete
-        val toggleShortcuts = keymapShortcutsOf(ProjectSwitchAction.ID)
+        val shortcuts = keymapShortcuts()
 
         var popup: JBPopup? = null
 
@@ -60,7 +63,7 @@ internal class ProjectSwitcherPopupService(private val coroutineScope: Coroutine
             ProjectSwitcherPopup(
                 model = model,
                 appearance = appearance,
-                toggleShortcuts = toggleShortcuts,
+                shortcuts = shortcuts,
                 closeOnDelete = closeOnDelete,
                 onClose = { popup?.cancel() },
                 onResult = { result ->
@@ -88,6 +91,7 @@ internal class ProjectSwitcherPopupService(private val coroutineScope: Coroutine
             is SwitchOutcome.Focus -> opener.focus(outcome.project)
             is SwitchOutcome.Reopen -> opener.reopen(outcome.project, outcome.target, contextProject)
             is SwitchOutcome.CloseCurrent -> if (opener.close(outcome.project)) outcome.next?.let(opener::focus)
+            is SwitchOutcome.Act -> ProjectPaths.getInstance().perform(outcome.project, outcome.action, contextProject)
         }
     }
 
@@ -114,6 +118,16 @@ internal class ProjectSwitcherPopupService(private val coroutineScope: Coroutine
 
 internal fun JComponent.composeFocusTarget(): JComponent =
     UIUtil.findComponentOfType(this, ComposePanel::class.java) ?: this
+
+private val MENU_ACTION_IDS = listOf("ShowIntentionActions", "ShowPopupMenu")
+
+private const val COPY_PATHS_ACTION_ID = "CopyPaths"
+
+internal fun keymapShortcuts(): KeymapShortcuts = KeymapShortcuts(
+    toggle = keymapShortcutsOf(ProjectSwitchAction.ID),
+    menu = MENU_ACTION_IDS.flatMap(::keymapShortcutsOf).ifEmpty { listOf(ALT_ENTER) },
+    copyPath = keymapShortcutsOf(COPY_PATHS_ACTION_ID),
+)
 
 internal fun keymapShortcutsOf(actionId: String): List<KeyStroke> =
     KeymapManager.getInstance().activeKeymap.getShortcuts(actionId)

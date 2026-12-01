@@ -51,6 +51,7 @@ also install it from its [JetBrains Marketplace page](https://plugins.jetbrains.
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> or <kbd>Shift</kbd>+click | Open a recent project in the current window                                                             |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>Ctrl</kbd>+click   | Open a recent project in a new window                                                                   |
 | <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>W</kbd>                 | Close an open project or remove a recent entry; <kbd>Delete</kbd> is an option in [Settings](#settings) |
+| <kbd>Alt</kbd>+<kbd>Enter</kbd> or right-click              | Copy the path, reveal the project in the file manager, open it in the terminal, or close or remove it   |
 | <kbd>Esc</kbd>                                              | Clear the query; with no query, dismiss the popup                                                       |
 
 Only recent projects use the current-window and new-window modifiers. An open project always receives focus in its

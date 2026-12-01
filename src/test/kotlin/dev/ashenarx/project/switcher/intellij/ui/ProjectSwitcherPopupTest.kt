@@ -8,6 +8,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import dev.ashenarx.project.switcher.intellij.model.OpenTarget
+import dev.ashenarx.project.switcher.intellij.model.PathAction
 import dev.ashenarx.project.switcher.intellij.model.ProjectItem
 import dev.ashenarx.project.switcher.intellij.model.ProjectList
 import dev.ashenarx.project.switcher.intellij.model.SwitchOutcome
@@ -32,6 +33,7 @@ class ProjectSwitcherPopupTest {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val outcomes = mutableListOf<SwitchOutcome>()
+    private var dismissed = 0
 
     @BeforeEach
     fun allowSkiaCleaner() {
@@ -311,6 +313,200 @@ class ProjectSwitcherPopupTest {
         }
     }
 
+    @Test
+    fun `alt-enter opens the actions of the selected row instead of opening it`() {
+        val model = loadedModel(threeProjects())
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+
+                scene.press(Key.DirectionDown)
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                assertEquals(
+                    emptyList<SwitchOutcome>(),
+                    outcomes,
+                    "alt-enter asks what to do with the project, it does not open it",
+                )
+                for (label in listOf(COPY_PATH, REVEAL, TERMINAL, REMOVE)) {
+                    assertNotNull(scene.boundsOf(label), "the menu of a recent project must offer \"$label\"")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `choosing an action hands it back with the project it was opened for`() {
+        val model = loadedModel(threeProjects())
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+                scene.press(Key.DirectionDown)
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                scene.click(TERMINAL)
+                scene.frames()
+            }
+        }
+
+        assertEquals(listOf(SwitchOutcome.Act(recent("beta"), PathAction.OPEN_IN_TERMINAL)), outcomes)
+    }
+
+    @Test
+    fun `the keyboard alone picks an action from the menu`() {
+        val model = loadedModel(threeProjects())
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+                scene.press(Key.DirectionDown)
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                scene.press(Key.DirectionDown)
+                scene.frames()
+                scene.press(Key.Enter)
+                scene.frames()
+            }
+        }
+
+        assertEquals(
+            listOf(SwitchOutcome.Act(recent("beta"), PathAction.COPY_PATH)),
+            outcomes,
+            "Enter in the menu must run its entry, not open the project behind it",
+        )
+    }
+
+    @Test
+    fun `a right click selects the row and opens its menu without opening the project`() {
+        val model = loadedModel(threeProjects())
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+
+                scene.rightClick("gamma")
+                scene.frames()
+
+                assertEquals(recent("gamma").id, model.selectedId)
+                assertNotNull(scene.boundsOf(COPY_PATH), "the menu must open for the row that was clicked")
+            }
+        }
+
+        assertEquals(emptyList<SwitchOutcome>(), outcomes, "a right click must not open the project")
+    }
+
+    @Test
+    fun `escape closes the menu and leaves the popup to the keyboard`() {
+        val model = loadedModel(threeProjects())
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                scene.press(Key.Escape)
+                scene.frames()
+
+                assertNull(scene.boundsOf(COPY_PATH), "Escape must close the menu")
+                assertEquals(0, dismissed, "the first Escape belongs to the menu, not to the popup")
+                assertNull(model.menuId)
+
+                scene.press(Key.DirectionDown)
+                scene.frames()
+
+                assertEquals(recent("beta").id, model.selectedId, "the arrows must move through the list again")
+            }
+        }
+    }
+
+    @Test
+    fun `the menu removes a recent project the way the close shortcut does`() {
+        val actions = FakeProjectActions(threeProjects())
+        val model = loadedModel(actions)
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+                scene.press(Key.DirectionDown)
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                scene.click(REMOVE)
+                scene.frames()
+
+                assertEquals(listOf(recent("beta").path), actions.forgotten)
+                assertNull(scene.boundsOf("beta"), "the removed row must leave the list")
+                assertEquals(0, dismissed, "removing a project keeps the popup open, as the shortcut does")
+            }
+        }
+
+        assertEquals(emptyList<SwitchOutcome>(), outcomes)
+    }
+
+    @Test
+    fun `an open project's menu closes it rather than removing it`() {
+        val model = loadedModel(threeProjects())
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf(CLOSE))
+                assertNull(scene.boundsOf(REMOVE), "an open project is not in the recent list yet")
+            }
+        }
+    }
+
+    @Test
+    fun `a project whose directory is gone keeps only copying its path`() {
+        val beta = recent("beta")
+        val model = loadedModel(FakeProjectActions(threeProjects(), gone = setOf(beta.path)))
+        timeoutRunBlocking { while (beta.path !in model.missing) delay(20) }
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+                scene.press(Key.DirectionDown)
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                scene.click(REVEAL)
+                scene.click(TERMINAL)
+                scene.frames()
+                assertEquals(emptyList<SwitchOutcome>(), outcomes, "there is nothing to reveal or open a terminal in")
+
+                scene.click(COPY_PATH)
+                scene.frames()
+            }
+        }
+
+        assertEquals(listOf(SwitchOutcome.Act(beta, PathAction.COPY_PATH)), outcomes)
+    }
+
+    @Test
+    fun `the menu leaves out what the IDE cannot do`() {
+        val model = loadedModel(FakeProjectActions(threeProjects(), pathActions = listOf(PathAction.COPY_PATH)))
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+                scene.press(Key.Enter, alt = true)
+                scene.frames()
+
+                assertNotNull(scene.boundsOf(COPY_PATH))
+                assertNull(scene.boundsOf(TERMINAL), "without the Terminal plugin there is no terminal to open")
+            }
+        }
+    }
+
     private fun threeProjects() = ProjectList(open = listOf(open("alpha")), recent = listOf(recent("beta"), recent("gamma")))
 
     private fun manyRows() = (0 until 40).map { recent("project%02d".format(it)) }
@@ -328,13 +524,21 @@ class ProjectSwitcherPopupTest {
         model
     }
 
+    private companion object {
+        val COPY_PATH = labelOf(PathAction.COPY_PATH)
+        val REVEAL = labelOf(PathAction.REVEAL)
+        val TERMINAL = labelOf(PathAction.OPEN_IN_TERMINAL)
+        const val CLOSE = "Close Project"
+        const val REMOVE = "Remove from Recent Projects"
+    }
+
     private fun popup(model: ProjectSwitcherModel, appearance: PopupAppearance, closeOnDelete: Boolean = false) = PopupScene {
         ProjectSwitcherPopup(
             model = model,
             appearance = appearance,
-            toggleShortcuts = emptyList(),
+            shortcuts = KeymapShortcuts(),
             closeOnDelete = closeOnDelete,
-            onClose = {},
+            onClose = { dismissed++ },
             onResult = { outcomes += it },
         )
     }

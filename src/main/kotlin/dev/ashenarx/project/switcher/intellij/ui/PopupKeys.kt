@@ -12,6 +12,7 @@ import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.type
 import com.intellij.openapi.util.SystemInfoRt
 import dev.ashenarx.project.switcher.intellij.model.OpenTarget
+import dev.ashenarx.project.switcher.intellij.model.PathAction
 import dev.ashenarx.project.switcher.intellij.model.SwitchOutcome
 import java.awt.event.InputEvent
 import javax.swing.KeyStroke
@@ -21,11 +22,19 @@ private val DELETE_KEYS = setOf(Key.Delete, Key.Backspace)
 
 private val NAVIGATION_KEYS = setOf(Key.DirectionDown, Key.DirectionUp, Key.PageDown, Key.PageUp, Key.MoveHome, Key.MoveEnd)
 
+internal data class KeymapShortcuts(
+    val toggle: List<KeyStroke> = emptyList(),
+    val menu: List<KeyStroke> = listOf(ALT_ENTER),
+    val copyPath: List<KeyStroke> = emptyList(),
+)
+
 internal class PopupKeys(
     val toggle: List<KeyStroke> = emptyList(),
     val speedSearch: Boolean = true,
     closeOnDelete: Boolean = false,
     val pageSize: () -> Int = { 1 },
+    val menu: List<KeyStroke> = listOf(ALT_ENTER),
+    val copyPath: List<KeyStroke> = emptyList(),
 ) {
     val close: KeyStroke = if (closeOnDelete) deleteShortcut() else closeShortcut()
 
@@ -74,6 +83,16 @@ internal fun handleKeyEvent(
         return true
     }
 
+    if (keys.menu.any(event::matches)) {
+        model.openMenu()
+        return true
+    }
+
+    if (keys.copyPath.any(event::matches)) {
+        model.selectedItem?.let { onResult(SwitchOutcome.Act(it, PathAction.COPY_PATH)) }
+        return true
+    }
+
     when (event.key) {
         Key.DirectionDown -> model.moveSelection(delta = +1)
         Key.DirectionUp -> model.moveSelection(delta = -1)
@@ -88,6 +107,8 @@ internal fun handleKeyEvent(
     }
     return true
 }
+
+internal val ALT_ENTER: KeyStroke = KeyStroke.getKeyStroke(AwtKeyEvent.VK_ENTER, InputEvent.ALT_DOWN_MASK)
 
 internal fun closeShortcut(mac: Boolean = SystemInfoRt.isMac): KeyStroke =
     KeyStroke.getKeyStroke(AwtKeyEvent.VK_W, if (mac) InputEvent.META_DOWN_MASK else InputEvent.CTRL_DOWN_MASK)

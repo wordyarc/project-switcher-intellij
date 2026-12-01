@@ -8,6 +8,8 @@ sealed interface SwitchOutcome {
 
     data class CloseCurrent(val project: ProjectItem.Open, val next: ProjectItem.Open?) : SwitchOutcome
 
+    data class Act(val project: ProjectItem, val action: PathAction) : SwitchOutcome
+
     companion object {
         fun of(item: ProjectItem, target: OpenTarget): SwitchOutcome = when (item) {
             is ProjectItem.Open -> Focus(item)

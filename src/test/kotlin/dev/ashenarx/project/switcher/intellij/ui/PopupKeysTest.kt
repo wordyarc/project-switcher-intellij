@@ -7,6 +7,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.testFramework.common.timeoutRunBlocking
 import dev.ashenarx.project.switcher.intellij.model.OpenTarget
+import dev.ashenarx.project.switcher.intellij.model.PathAction
 import dev.ashenarx.project.switcher.intellij.model.ProjectItem
 import dev.ashenarx.project.switcher.intellij.model.ProjectList
 import dev.ashenarx.project.switcher.intellij.model.SwitchOutcome
@@ -369,6 +370,29 @@ class PopupKeysTest {
         }
 
     @Test
+    fun `alt-enter opens the menu of the selected row instead of opening it`() = timeoutRunBlocking {
+        loadRows()
+        model.select(beta.id)
+
+        assertTrue(press(Key.Enter, alt = true))
+
+        assertEquals(beta.id, model.menuId)
+        assertEquals(emptyList<SwitchOutcome>(), outcomes, "the menu asks what to do with the project")
+    }
+
+    @Test
+    fun `the keymap's copy path shortcut hands back the selected project's path`() = timeoutRunBlocking {
+        keys = PopupKeys(toggle = listOf(ALT_F2), copyPath = listOf(COPY_PATHS))
+        loadRows()
+        model.select(gamma.id)
+
+        assertTrue(handle(event(COPY_PATHS)))
+
+        assertEquals(listOf(SwitchOutcome.Act(gamma, PathAction.COPY_PATH)), outcomes)
+        assertNull(model.menuId, "the shortcut acts at once, without the menu")
+    }
+
+    @Test
     fun `a bare W is typed, not taken for the close shortcut`() = timeoutRunBlocking {
         loadRows()
 
@@ -564,5 +588,7 @@ class PopupKeysTest {
 
     private companion object {
         val ALT_F2: KeyStroke = KeyStroke.getKeyStroke(AwtKeyEvent.VK_F2, InputEvent.ALT_DOWN_MASK)
+        val COPY_PATHS: KeyStroke =
+            KeyStroke.getKeyStroke(AwtKeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK or InputEvent.SHIFT_DOWN_MASK)
     }
 }

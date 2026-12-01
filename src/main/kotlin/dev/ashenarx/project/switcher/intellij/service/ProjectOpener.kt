@@ -9,14 +9,9 @@ import com.intellij.ide.impl.ProjectUtil
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionPlaces
-import com.intellij.openapi.actionSystem.ActionUiKind
-import com.intellij.openapi.actionSystem.AnAction
-import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -25,7 +20,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.getOrHandleException
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.wm.WindowManager
 import dev.ashenarx.project.switcher.intellij.ProjectSwitcherBundle
@@ -62,10 +56,6 @@ class ProjectOpener(private val coroutineScope: CoroutineScope) {
         perform(action, context)
         return project.isDisposed
     }
-
-    private fun openProjectOf(item: ProjectItem.Open): Project? =
-        ProjectManager.getInstance().openProjects
-            .firstOrNull { !it.isDisposed && it.locationHash == item.locationHash }
 
     // Not ReopenProjectAction: it cannot force reuse of the current frame.
     fun reopen(item: ProjectItem.Recent, target: OpenTarget, contextProject: Project?) {
@@ -113,11 +103,6 @@ class ProjectOpener(private val coroutineScope: CoroutineScope) {
         val contextComponent = contextComponent(contextProject) ?: return false
         perform(action, DataManager.getInstance().getDataContext(contextComponent))
         return true
-    }
-
-    private fun perform(action: AnAction, dataContext: DataContext) {
-        val event = AnActionEvent.createEvent(action, dataContext, null, ActionPlaces.POPUP, ActionUiKind.POPUP, null)
-        ActionUtil.performAction(action, event)
     }
 
     private suspend fun notifyOpenFailure(

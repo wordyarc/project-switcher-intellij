@@ -9,6 +9,7 @@ The plugin's published change notes come from the first section below.
 - On 2026.3, closing the last open project from the popup brings up the welcome screen in the same window, as <b>File | Close Project</b> does.
 - When a slow network drive holds up the checks for missing directories and worktrees, the checks that timed out are dropped instead of running later and delaying those of the next popup.
 - Search also covers the Git branch, so typing a branch name finds the worktree or project checked out on it, with the matched characters highlighted in the branch.
+- <kbd>Alt</kbd>+<kbd>Enter</kbd> or a right-click opens a menu for the selected project with <b>Copy Path</b>, <b>Reveal in Finder</b> or its counterpart on your system, <b>Open in Terminal</b>, and closing or removing the project, and the <b>Copy Paths</b> shortcut copies the selected project's path directly.
 
 ## 1.3.0
 

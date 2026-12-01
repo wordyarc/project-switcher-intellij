@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -36,6 +37,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.AnnotatedString
@@ -74,6 +76,7 @@ internal fun ProjectRow(
     isMissing: Boolean,
     showLocation: Boolean,
     onClick: (OpenTarget) -> Unit,
+    onMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val style = JewelTheme.simpleListItemStyle
@@ -81,6 +84,7 @@ internal fun ProjectRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val pressModifiers = remember { mutableStateOf<PointerKeyboardModifiers?>(null) }
+    val currentOnMenu by rememberUpdatedState(onMenu)
 
     val selectedBg = retrieveColorOrNull("List.selectionBackground")
         ?: JewelTheme.globalColors.outlines.focused
@@ -100,7 +104,10 @@ internal fun ProjectRow(
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type == PointerEventType.Press) pressModifiers.value = event.keyboardModifiers
+                        if (event.type != PointerEventType.Press) continue
+
+                        pressModifiers.value = event.keyboardModifiers
+                        if (event.buttons.isSecondaryPressed) currentOnMenu()
                     }
                 }
             }

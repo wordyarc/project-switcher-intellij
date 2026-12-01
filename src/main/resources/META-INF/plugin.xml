@@ -23,6 +23,8 @@
             <li><kbd>Ctrl+Enter</kbd> or <kbd>Ctrl</kbd>+click — open a recent project in a new window</li>
             <li><kbd>Cmd+W</kbd> on macOS, <kbd>Ctrl+W</kbd> elsewhere — close an open project or remove a
                 recent one</li>
+            <li><kbd>Alt+Enter</kbd> or a right-click — copy the path, reveal the project in the file
+                manager, open it in the terminal, or close or remove it</li>
             <li><kbd>Esc</kbd> — clear the query; with no query, dismiss the popup</li>
         </ul>
         An open project always receives focus in its existing window. The current-window and

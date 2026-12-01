@@ -136,6 +136,31 @@ class ProjectSwitcherModelTest {
     }
 
     @Test
+    fun `opening the menu of a row also selects it`() = timeoutRunBlocking {
+        val model = modelOver(items)
+
+        model.openMenu(last.id)
+
+        assertEquals(last.id, model.menuId)
+        assertEquals(last.id, model.selectedId, "the menu acts on the row it was opened for, so that row is selected")
+
+        model.dismissMenu()
+
+        assertNull(model.menuId)
+        assertEquals(last.id, model.selectedId)
+    }
+
+    @Test
+    fun `the menu does not open for a row the query has filtered out`() = timeoutRunBlocking {
+        val model = modelOver(items)
+        model.queryState.setTextAndPlaceCursorAtEnd("previous")
+
+        model.openMenu(last.id)
+
+        assertNull(model.menuId)
+    }
+
+    @Test
     fun `a top match still wins after the user moved the selection by hand`() = timeoutRunBlocking {
         val model = modelOver(items)
         model.select(last.id)

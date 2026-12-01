@@ -17,6 +17,7 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.thisLogger
 import dev.ashenarx.project.switcher.intellij.model.Choice
 import dev.ashenarx.project.switcher.intellij.model.Highlights
+import dev.ashenarx.project.switcher.intellij.model.PathAction
 import dev.ashenarx.project.switcher.intellij.model.ProjectItem
 import dev.ashenarx.project.switcher.intellij.model.ProjectList
 import dev.ashenarx.project.switcher.intellij.model.ProjectMatcher
@@ -80,6 +81,9 @@ internal class ProjectSwitcherModel(
     val selectedId: String? by derivedStateOf { resolveSelection(rows.all, query, choice, ranking?.top) }
 
     val selectedItem: ProjectItem? by derivedStateOf { rows.all.firstOrNull { it.id == selectedId } }
+
+    var menuId: String? by mutableStateOf(null)
+        private set
 
     fun load() {
         coroutineScope.coroutineContext.cancelChildren()
@@ -171,16 +175,29 @@ internal class ProjectSwitcherModel(
         return true
     }
 
-    fun closeSelected(): SwitchOutcome.CloseCurrent? {
-        val selected = selectedItem ?: return null
+    fun closeSelected(): SwitchOutcome.CloseCurrent? = selectedItem?.let(::close)
 
-        if (selected is ProjectItem.Open && selected.isCurrent) {
-            return SwitchOutcome.CloseCurrent(selected, next = projects.open.firstOrNull { !it.isCurrent })
+    fun close(item: ProjectItem): SwitchOutcome.CloseCurrent? {
+        if (item is ProjectItem.Open && item.isCurrent) {
+            return SwitchOutcome.CloseCurrent(item, next = projects.open.firstOrNull { !it.isCurrent })
         }
 
-        remove(selected)
+        remove(item)
         return null
     }
+
+    fun openMenu(id: String? = selectedId) {
+        if (id == null || rows.all.none { it.id == id }) return
+
+        select(id)
+        menuId = id
+    }
+
+    fun dismissMenu() {
+        menuId = null
+    }
+
+    fun pathActions(item: ProjectItem): List<PathAction> = actions.pathActions(item)
 
     fun reportShown() {
         if (shownReported) return
