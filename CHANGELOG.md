@@ -8,6 +8,7 @@ The plugin's published change notes come from the first section below.
 - On 2026.3, the welcome screen is no longer listed among the open projects.
 - On 2026.3, closing the last open project from the popup brings up the welcome screen in the same window, as <b>File | Close Project</b> does.
 - When a slow network drive holds up the checks for missing directories and worktrees, the checks that timed out are dropped instead of running later and delaying those of the next popup.
+- Search also covers the Git branch, so typing a branch name finds the worktree or project checked out on it, with the matched characters highlighted in the branch.
 
 ## 1.3.0
 

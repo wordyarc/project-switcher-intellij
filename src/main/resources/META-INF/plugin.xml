@@ -7,7 +7,7 @@
         Switch between open and recent projects from a compact keyboard-driven popup.<br/>
         <br/>
         Press <kbd>Alt+F2</kbd> to open Project Switcher, and again to close it. Type to filter
-        projects by name or location. Search tolerates common typos and supports keyboard-layout
+        projects by name, location or Git branch. Search tolerates common typos and supports keyboard-layout
         correction. Open projects are listed from the most recently used, and the previous project is
         selected, so <kbd>Alt+F2</kbd> then <kbd>Enter</kbd> switches back to it.<br/>
         <br/>

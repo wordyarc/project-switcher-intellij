@@ -49,6 +49,3 @@ private data class Rank(val nameOnly: Boolean, val degree: Int) : Comparable<Ran
     override fun compareTo(other: Rank): Int =
         compareValuesBy(this, other, Rank::nameOnly, Rank::degree)
 }
-
-val ProjectItem.searchText: String
-    get() = if (location.isEmpty()) displayName else "$displayName $location"

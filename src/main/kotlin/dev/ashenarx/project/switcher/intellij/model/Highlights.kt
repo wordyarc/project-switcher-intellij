@@ -1,27 +1,34 @@
 package dev.ashenarx.project.switcher.intellij.model
 
-internal data class Highlights(val name: List<IntRange>, val location: List<IntRange>) {
+internal data class Highlights(val name: List<IntRange>, val location: List<IntRange>, val branch: List<IntRange>) {
 
-    val isNameOnly: Boolean get() = location.isEmpty()
+    val isNameOnly: Boolean get() = location.isEmpty() && branch.isEmpty()
 
     companion object {
-        val NONE = Highlights(emptyList(), emptyList())
+        val NONE = Highlights(emptyList(), emptyList(), emptyList())
     }
 }
 
-internal fun ProjectItem.splitHighlights(ranges: List<IntRange>): Highlights {
-    val locationStart = displayName.length + 1
+val ProjectItem.searchText: String
+    get() = searchFields.filter { it.isNotEmpty() }.joinToString(SEPARATOR)
 
-    return Highlights(
-        name = ranges.clampTo(displayName.indices),
-        location = ranges
-            .clampTo(locationStart until locationStart + location.length)
-            .map { it.first - locationStart..it.last - locationStart },
-    )
+internal fun ProjectItem.splitHighlights(ranges: List<IntRange>): Highlights {
+    val fields = searchFields
+    val starts = fields.runningFold(0) { start, field ->
+        if (field.isEmpty()) start else start + field.length + SEPARATOR.length
+    }
+    val (name, location, branch) = fields.mapIndexed { i, field -> ranges.within(starts[i], field.length) }
+
+    return Highlights(name, location, branch)
 }
 
-private fun List<IntRange>.clampTo(bounds: IntRange): List<IntRange> = mapNotNull { range ->
-    val first = maxOf(range.first, bounds.first)
-    val last = minOf(range.last, bounds.last)
-    if (first <= last) first..last else null
+private const val SEPARATOR = " "
+
+private val ProjectItem.searchFields: List<String>
+    get() = listOf(displayName, location, branch.orEmpty())
+
+private fun List<IntRange>.within(start: Int, length: Int): List<IntRange> = mapNotNull { range ->
+    val first = maxOf(range.first, start)
+    val last = minOf(range.last, start + length - 1)
+    if (first <= last) first - start..last - start else null
 }

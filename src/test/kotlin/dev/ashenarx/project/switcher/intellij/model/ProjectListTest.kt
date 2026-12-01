@@ -77,7 +77,10 @@ class ProjectListTest {
 
         val ranking = list.rankedBy { Match(degree = 1, ranges = listOf(0..1, 8..12)) }
 
-        assertEquals(Highlights(name = listOf(0..1), location = listOf(2..6)), ranking.highlights["recent:~/alpha/tools"])
+        assertEquals(
+            Highlights(name = listOf(0..1), location = listOf(2..6), branch = emptyList()),
+            ranking.highlights["recent:~/alpha/tools"],
+        )
     }
 
     @Test
@@ -121,9 +124,11 @@ class ProjectListTest {
     }
 
     @Test
-    fun `searchText covers both name and location`() {
+    fun `searchText covers the name, the location and the branch`() {
         assertEquals("alpha ~/alpha", open("alpha", "~/alpha").searchText)
         assertEquals("alpha", open("alpha", "").searchText)
+        assertEquals("alpha ~/alpha main", open("alpha", "~/alpha").copy(branch = "main").searchText)
+        assertEquals("alpha main", open("alpha", "").copy(branch = "main").searchText)
     }
 
     @Test

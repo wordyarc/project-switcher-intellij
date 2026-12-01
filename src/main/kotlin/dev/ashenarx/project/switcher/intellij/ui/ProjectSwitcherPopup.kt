@@ -189,7 +189,7 @@ private fun LazyListScope.projectRows(items: List<ProjectItem>, context: RowCont
             highlights = highlights,
             isSelected = item.id == context.selectedId,
             isMissing = item is ProjectItem.Recent && item.path in context.missing,
-            showLocation = item.displayName in context.duplicateNames || !highlights.isNameOnly,
+            showLocation = item.displayName in context.duplicateNames || highlights.location.isNotEmpty(),
             onClick = { target -> context.onResult(SwitchOutcome.of(item, target)) },
         )
     }

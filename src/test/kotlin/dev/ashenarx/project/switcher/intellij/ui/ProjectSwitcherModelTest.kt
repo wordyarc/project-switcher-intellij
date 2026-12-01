@@ -95,6 +95,47 @@ class ProjectSwitcherModelTest {
     }
 
     @Test
+    fun `a branch name finds the project checked out on it`() = timeoutRunBlocking {
+        val onLogin = recent("api").copy(branch = "feature/login")
+        val onMain = recent("web").copy(branch = "main")
+        val model = modelOver(ProjectList(open = emptyList(), recent = listOf(onLogin, onMain)))
+
+        model.queryState.setTextAndPlaceCursorAtEnd("login")
+
+        assertEquals(listOf(onLogin.id), model.rows.all.map { it.id })
+        val branch = checkNotNull(model.highlights[onLogin.id]).branch
+        assertEquals("login", branch.joinToString("") { onLogin.branch.orEmpty().substring(it) })
+    }
+
+    @Test
+    fun `a name and a branch together pick one of several worktrees`() = timeoutRunBlocking {
+        val main = recent("switcher").copy(branch = "main")
+        val feature = recent("switcher-2", location = "~/worktrees/switcher-2")
+            .copy(branch = "feature/badge", isWorktree = true)
+        val other = recent("tracker").copy(branch = "feature/badge")
+        val model = modelOver(ProjectList(open = emptyList(), recent = listOf(main, feature, other)))
+
+        model.queryState.setTextAndPlaceCursorAtEnd("switcher badge")
+
+        assertEquals(listOf(feature.id), model.rows.all.map { it.id })
+    }
+
+    @Test
+    fun `a name match outranks a match found only in the branch`() = timeoutRunBlocking {
+        val byBranch = recent("api").copy(branch = "main")
+        val byName = recent("main-site")
+        val model = modelOver(ProjectList(open = emptyList(), recent = listOf(byBranch, byName)))
+
+        model.queryState.setTextAndPlaceCursorAtEnd("main")
+
+        assertEquals(
+            listOf(byName.id, byBranch.id),
+            model.rows.all.map { it.id },
+            "the branch changes with every checkout, so a hit there says less than one in the name",
+        )
+    }
+
+    @Test
     fun `a top match still wins after the user moved the selection by hand`() = timeoutRunBlocking {
         val model = modelOver(items)
         model.select(last.id)

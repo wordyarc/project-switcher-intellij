@@ -23,9 +23,9 @@ Project Switcher brings your open and recent projects into one popup in IntelliJ
 To return to your previous project, press <kbd>Alt</kbd>+<kbd>F2</kbd>, then <kbd>Enter</kbd>. The popup selects it
 for you and orders open projects by their last use, newest first.
 
-Looking for another project? Start typing its name or location. Search handles common typos and can correct the
-keyboard layout. Choosing an open project brings its window into focus immediately. For recent projects, the IDE's
-**Open project in** setting determines where they open.
+Looking for another project? Start typing its name, location or Git branch. Search handles common typos and can
+correct the keyboard layout. Choosing an open project brings its window into focus immediately. For recent projects,
+the IDE's **Open project in** setting determines where they open.
 
 ## Installation
 

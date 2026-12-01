@@ -261,6 +261,29 @@ class ProjectSwitcherPopupTest {
         }
     }
 
+    @Test
+    fun `a project found by its branch shows the branch but not its location`() {
+        val model = loadedModel(
+            ProjectList(open = listOf(open("alpha")), recent = listOf(recent("beta").copy(branch = "feature/login"))),
+        )
+
+        runInEdtAndWait {
+            popup(model, PopupAppearance()).use { scene ->
+                scene.frames()
+
+                scene.type("login")
+                scene.frames()
+
+                assertNull(scene.boundsOf("alpha"), "a project on another branch must leave the list")
+                assertNotNull(scene.boundsOf("feature/login"), "the branch that matched must stay in view")
+                assertNull(
+                    scene.boundsOf("~/projects/beta"),
+                    "the location played no part in the match, so it stays hidden",
+                )
+            }
+        }
+    }
+
     @ParameterizedTest(name = "search field: {0}")
     @ValueSource(booleans = [false, true])
     fun `with close on delete, backspace erases the search before it removes the row picked after it`(searchField: Boolean) {

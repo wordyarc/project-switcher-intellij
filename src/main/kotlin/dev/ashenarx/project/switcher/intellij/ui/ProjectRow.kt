@@ -145,14 +145,16 @@ internal fun ProjectRow(
 
             if (item.isWorktree || item.branch != null) {
                 Spacer(Modifier.width(Dimens.MetadataGap))
-                GitMetadata(item, color = secondary)
+                GitMetadata(item, highlights.branch, color = secondary)
             }
         }
     }
 }
 
 @Composable
-private fun GitMetadata(item: ProjectItem, color: Color) {
+private fun GitMetadata(item: ProjectItem, highlights: List<IntRange>, color: Color) {
+    val matchStyle = JewelTheme.searchMatchStyle
+
     Row(
         horizontalArrangement = Arrangement.spacedBy(Dimens.BadgeGap),
         verticalAlignment = Alignment.CenterVertically,
@@ -163,7 +165,7 @@ private fun GitMetadata(item: ProjectItem, color: Color) {
 
         item.branch?.let { branch ->
             Text(
-                text = branch,
+                text = remember(branch, highlights, matchStyle) { branch.highlighted(highlights, matchStyle) },
                 color = color,
                 maxLines = 1,
                 overflow = TextOverflow.StartEllipsis,
