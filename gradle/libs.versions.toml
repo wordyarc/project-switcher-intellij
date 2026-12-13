@@ -2,7 +2,7 @@
 intellijPlatform = "2.20.1"
 junit = "6.1.3"
 junit4 = "4.13.2"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 
 [libraries]
 junitJupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
